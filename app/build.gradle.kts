@@ -10,8 +10,8 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.6.1"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("sdkAssets"))
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libaapt2.so" }; resources { excludes += setOf("META-INF/*", "plugin.properties", "about.html", "OSGI-INF/**") } }

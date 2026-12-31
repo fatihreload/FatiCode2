@@ -1,6 +1,9 @@
 package com.fatix.faticode
 
+import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.UnknownHostException
 import java.net.URL
 import org.json.JSONObject
 
@@ -8,6 +11,19 @@ class HttpError(val code: Int, message: String) : Exception(message)
 
 class GitHub(private val token: String) {
     fun bytes(method: String, path: String, body: JSONObject? = null): ByteArray {
+        var attempt = 0
+        while (true) {
+            try {
+                return request(method, path, body)
+            } catch (e: IOException) {
+                // Only retry failures where the request never reached the server.
+                if ((e !is UnknownHostException && e !is ConnectException) || ++attempt > 5) throw e
+                Thread.sleep(3000L * attempt)
+            }
+        }
+    }
+
+    private fun request(method: String, path: String, body: JSONObject?): ByteArray {
         var url = URL("https://api.github.com$path")
         var auth = true
         repeat(4) {

@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract as Docs
 import android.text.InputType
 import android.util.Base64
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -77,10 +78,12 @@ class GitHubActivity : Activity() {
         val token = Secret.load(this) ?: return editToken()
         buttons.forEach { it.isEnabled = false }
         output.text = "Memproses..."
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Thread {
             val result = runCatching { work(GitHub(token)) }
             runOnUiThread {
                 buttons.forEach { it.isEnabled = true }
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 result.fold(done) { output.text = "Gagal: ${it.message}" }
             }
         }.start()
@@ -158,7 +161,8 @@ class GitHubActivity : Activity() {
             entries.put(JSONObject().put("path", path).put("type", "blob").put("sha", blob.getString("sha"))
                 .put("mode", if (path == "gradlew") "100755" else "100644"))
         }
-        for (file in files) {
+        files.forEachIndexed { i, file ->
+            runOnUiThread { output.text = "Mengunggah ${i + 1}/${files.size}. Tetap di layar ini." }
             val uri = Docs.buildDocumentUriUsingTree(tree, file.id)
             add(file.path, contentResolver.openInputStream(uri)!!.use { it.readBytes() })
         }

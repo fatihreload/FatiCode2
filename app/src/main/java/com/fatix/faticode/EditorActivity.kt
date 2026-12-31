@@ -2,6 +2,7 @@ package com.fatix.faticode
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Bundle
@@ -33,6 +34,14 @@ class EditorActivity : Activity() {
         fun button(label: String, action: () -> Unit) =
             bar.addView(Button(this).apply { text = label; setOnClickListener { action() } })
         button("Simpan") { save() }
+        if (name.endsWith(".xml")) button("Desain") {
+            // Save first, then close: only one screen holds the file at a time.
+            fun open() {
+                startActivity(Intent(this, DesignerActivity::class.java).setData(intent.data).putExtra("name", name))
+                finish()
+            }
+            if (dirty()) save { open() } else if (saved != null) open()
+        }
         button("Undo") { editor.undo() }
         button("Redo") { editor.redo() }
         button("Cari") { ask("Cari teks") { find(it) } }

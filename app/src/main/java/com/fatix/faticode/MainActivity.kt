@@ -36,6 +36,14 @@ class MainActivity : Activity() {
         showRecent()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val env = getString(R.string.env)
+        findViewById<TextView>(R.id.env).text =
+            if (Secret.load(this) == null) env
+            else env.replace("GitHub: belum terhubung", "GitHub: token tersimpan")
+    }
+
     private var newName = ""
 
     override fun onSaveInstanceState(outState: Bundle) {

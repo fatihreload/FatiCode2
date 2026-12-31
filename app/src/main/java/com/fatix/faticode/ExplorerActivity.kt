@@ -25,9 +25,16 @@ class ExplorerActivity : Activity() {
             ?: arrayListOf(intent.getStringExtra("dir")!!)
         list = ListView(this)
         val add = Button(this).apply { text = "+ File / Folder baru"; setOnClickListener { create() } }
+        val cloud = Button(this).apply {
+            text = "GitHub Build"
+            setOnClickListener {
+                startActivity(Intent(context, GitHubActivity::class.java).setData(tree).putExtra("dir", path.first()))
+            }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            addView(cloud)
             addView(add)
             addView(list)
         })

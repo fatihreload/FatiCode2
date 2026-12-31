@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.FatiCode" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#2F7BFF</item>
+        <item name="android:statusBarColor">@color/top</item>
+        <item name="android:navigationBarColor">@color/bottom</item>
+        <item name="android:windowBackground">@drawable/page</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

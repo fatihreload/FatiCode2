@@ -10,7 +10,6 @@ import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("projects", MODE_PRIVATE) }
@@ -21,6 +20,13 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.open).setOnClickListener {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK)
         }
+        findViewById<TextView>(R.id.create).setOnClickListener {
+            ask("Nama proyek baru") { name ->
+                newName = name
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), CREATE)
+            }
+        }
+        newName = savedInstanceState?.getString("name").orEmpty()
         val stat = StatFs(Environment.getDataDirectory().path)
         findViewById<TextView>(R.id.storage).text = getString(
             R.string.storage,
@@ -30,12 +36,35 @@ class MainActivity : Activity() {
         showRecent()
     }
 
+    private var newName = ""
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("name", newName)
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
-        if (requestCode != PICK || resultCode != RESULT_OK) return
-        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (resultCode != RESULT_OK) return
+        contentResolver.takePersistableUriPermission(
+            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        if (requestCode == CREATE) {
+            val name = newName
+            background({ Template.create(contentResolver, uri, name) }) { open(uri, it) }
+        } else {
+            remember(uri)
+            open(uri, DocumentsContract.getTreeDocumentId(uri))
+        }
+    }
+
+    private fun open(tree: Uri, dir: String) {
+        remember(tree)
+        startActivity(Intent(this, ExplorerActivity::class.java).setData(tree).putExtra("dir", dir))
+    }
+
+    private fun remember(uri: Uri) {
         val list = (listOf(uri.toString()) + recent().filter { it != uri.toString() }).take(5)
         prefs.edit().putString("recent", list.joinToString("\n")).apply()
         showRecent()
@@ -53,7 +82,8 @@ class MainActivity : Activity() {
                 .substringAfterLast(':').substringAfterLast('/').ifEmpty { item }
             box.addView(row(name).apply {
                 setOnClickListener {
-                    Toast.makeText(context, R.string.explorer_later, Toast.LENGTH_SHORT).show()
+                    val tree = Uri.parse(item)
+                    open(tree, DocumentsContract.getTreeDocumentId(tree))
                 }
             })
         }
@@ -66,5 +96,5 @@ class MainActivity : Activity() {
         setPadding(0, 20, 0, 20)
     }
 
-    private companion object { const val PICK = 1 }
+    private companion object { const val PICK = 1; const val CREATE = 2 }
 }

@@ -9,10 +9,12 @@ android {
         applicationId = "com.fatix.faticode"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 5
+        versionName = "0.5.0"
     }
-    packaging { resources { excludes += setOf("META-INF/*", "plugin.properties", "about.html", "OSGI-INF/**") } }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("sdkAssets"))
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libaapt2.so" }; resources { excludes += setOf("META-INF/*", "plugin.properties", "about.html", "OSGI-INF/**") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -21,8 +23,20 @@ android {
 }
 
 dependencies {
+    implementation("org.eclipse.jdt:ecj:3.26.0")
+    implementation("com.android.tools:r8:8.7.18")
+    implementation("com.android.tools.build:apksig:8.7.3")
     implementation("org.eclipse.jgit:org.eclipse.jgit:5.13.3.202401111512-r")
     implementation(platform("io.github.Rosemoe.sora-editor:bom:0.23.4"))
     implementation("io.github.Rosemoe.sora-editor:editor")
     implementation("io.github.Rosemoe.sora-editor:language-java")
 }
+
+// android.jar is taken from the builder's SDK. API 34 matches the bundled aapt2 34.0.4.
+val copyAndroidJar = tasks.register<Copy>("copyAndroidJar") {
+    val jar = File(System.getenv("ANDROID_HOME") ?: "", "platforms/android-34/android.jar")
+    doFirst { require(jar.isFile) { "Butuh Android SDK platform 34: $jar" } }
+    from(jar)
+    into(layout.buildDirectory.dir("sdkAssets"))
+}
+tasks.named("preBuild") { dependsOn(copyAndroidJar) }

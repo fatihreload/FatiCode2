@@ -23,10 +23,15 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.create).setOnClickListener {
             ask("Nama proyek baru") { name ->
                 newName = name
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), CREATE)
+                android.app.AlertDialog.Builder(this)
+                    .setItems(arrayOf("Java (bisa Local Build)", "Kotlin (GitHub Build)")) { _, which ->
+                        java = which == 0
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), CREATE)
+                    }.show()
             }
         }
         newName = savedInstanceState?.getString("name").orEmpty()
+        java = savedInstanceState?.getBoolean("java") ?: false
         val stat = StatFs(Environment.getDataDirectory().path)
         findViewById<TextView>(R.id.storage).text = getString(
             R.string.storage,
@@ -45,10 +50,12 @@ class MainActivity : Activity() {
     }
 
     private var newName = ""
+    private var java = false
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("name", newName)
+        outState.putBoolean("java", java)
     }
 
     @Deprecated("Deprecated in Java")
@@ -60,7 +67,7 @@ class MainActivity : Activity() {
             uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         if (requestCode == CREATE) {
             val name = newName
-            background({ Template.create(contentResolver, uri, name) }) { open(uri, it) }
+            background({ Template.create(contentResolver, uri, name, java) }) { open(uri, it) }
         } else {
             remember(uri)
             open(uri, DocumentsContract.getTreeDocumentId(uri))

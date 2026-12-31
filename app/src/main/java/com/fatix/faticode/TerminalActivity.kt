@@ -1,20 +1,13 @@
 package com.fatix.faticode
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -124,27 +117,7 @@ class TerminalActivity : Activity() {
     override fun onResume() { super.onResume(); shown = ""; ui.post(refresh) }
     override fun onPause() { ui.removeCallbacks(refresh); super.onPause() }
 
-    private fun projectDir(): File {
-        val id = intent.getStringExtra("dir").orEmpty()
-        val volume = id.substringBefore(':')
-        val base = if (volume == "primary") Environment.getExternalStorageDirectory() else File("/storage/$volume")
-        val dir = File(base, id.substringAfter(':', ""))
-        return if (':' in id && (volume == "primary" || base.exists())) dir else filesDir
-    }
-
-    private fun hasStorage() = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-    else checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-
-    private fun askStorage() {
-        AlertDialog.Builder(this)
-            .setMessage("Terminal dan Git membutuhkan izin akses file untuk membaca folder proyek.")
-            .setPositiveButton("Beri izin") { _, _ ->
-                if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(
-                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
-                else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
-            }
-            .setNegativeButton("Nanti", null).show()
-    }
+    private fun projectDir() = projectPath(intent.getStringExtra("dir").orEmpty()) ?: filesDir
 
     private fun submit(line: String) {
         val s = session

@@ -6,7 +6,7 @@ import android.provider.DocumentsContract as Docs
 
 /** Empty Activity (Kotlin) project generator. Returns the new project's document id. */
 object Template {
-    fun create(resolver: ContentResolver, tree: Uri, name: String): String {
+    fun create(resolver: ContentResolver, tree: Uri, name: String, java: Boolean): String {
         val id = name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
         val pkg = "com.example.app$id"
         val label = name.filter { it.isLetterOrDigit() || it == ' ' }
@@ -38,14 +38,12 @@ include(":app")
         file("build.gradle.kts", """
 plugins {
     id("com.android.application") version "8.7.3" apply false
-    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-}
+${if (java) "" else "    id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false\n"}}
 """.trimStart())
         file("app/build.gradle.kts", """
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
+${if (java) "" else "    id(\"org.jetbrains.kotlin.android\")\n"}}
 android {
     namespace = "$pkg"
     compileSdk = 35
@@ -60,8 +58,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
-}
+${if (java) "" else "    kotlinOptions { jvmTarget = \"17\" }\n"}}
 """.trimStart())
         file("app/src/main/AndroidManifest.xml", """
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -75,7 +72,24 @@ android {
     </application>
 </manifest>
 """.trimStart())
-        file("app/src/main/java/com/example/app$id/MainActivity.kt", """
+        if (java) file("app/src/main/java/com/example/app$id/MainActivity.java", """
+package $pkg;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.widget.TextView;
+
+public class MainActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        TextView view = new TextView(this);
+        view.setText("Halo dari FatiCode");
+        setContentView(view);
+    }
+}
+""".trimStart())
+        else file("app/src/main/java/com/example/app$id/MainActivity.kt", """
 package $pkg
 
 import android.app.Activity

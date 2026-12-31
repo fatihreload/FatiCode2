@@ -37,9 +37,16 @@ class ExplorerActivity : Activity() {
                 startActivity(Intent(context, TerminalActivity::class.java).putExtra("dir", path.first()))
             }
         }
+        val local = Button(this).apply {
+            text = "Local Build (Java)"
+            setOnClickListener {
+                startActivity(Intent(context, BuildActivity::class.java).putExtra("dir", path.first()))
+            }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            addView(local)
             addView(cloud)
             addView(terminal)
             addView(add)

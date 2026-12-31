@@ -31,10 +31,17 @@ class ExplorerActivity : Activity() {
                 startActivity(Intent(context, GitHubActivity::class.java).setData(tree).putExtra("dir", path.first()))
             }
         }
+        val terminal = Button(this).apply {
+            text = "Terminal / Git"
+            setOnClickListener {
+                startActivity(Intent(context, TerminalActivity::class.java).putExtra("dir", path.first()))
+            }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             addView(cloud)
+            addView(terminal)
             addView(add)
             addView(list)
         })

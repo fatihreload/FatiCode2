@@ -20,31 +20,6 @@ import org.json.JSONObject
 
 private const val BRANCH = "faticode"
 private const val WORKFLOW_PATH = ".github/workflows/faticode.yml"
-private val WORKFLOW = """
-name: FatiCode Cloud Build
-on:
-  push:
-    branches: [faticode]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - run: if [ -f gradlew ]; then sh gradlew assembleDebug; else gradle assembleDebug; fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: '**/build/outputs/apk/debug/*.apk'
-          if-no-files-found: error
-""".trimStart()
-
 class GitHubActivity : Activity() {
     private class Source(val path: String, val id: String)
 
@@ -66,6 +41,7 @@ class GitHubActivity : Activity() {
         }
         button("Token GitHub") { editToken() }
         button("Push & Build") { choose() }
+        button("Setup signing release") { signingSetup() }
         button("Status / Riwayat") { history() }
         button("Log build terakhir") { log() }
         button("Unduh APK") { download() }
@@ -107,7 +83,12 @@ class GitHubActivity : Activity() {
         background({ collect() }) { files ->
             AlertDialog.Builder(this)
                 .setMessage("Kirim ${files.size} file ke repository $repo, branch $BRANCH?")
-                .setPositiveButton("Kirim") { _, _ -> prefs.edit().putString(dir, repo).apply(); push(repo, files) }
+                .setPositiveButton("Lanjut") { _, _ ->
+                    AlertDialog.Builder(this).setItems(arrayOf("Debug APK", "Release APK", "Release AAB")) { _, kind ->
+                        prefs.edit().putString(dir, repo).apply()
+                        push(repo, files, kind)
+                    }.show()
+                }
                 .setNegativeButton("Batal", null).show()
         }
     }
@@ -136,7 +117,7 @@ class GitHubActivity : Activity() {
         return out
     }
 
-    private fun push(repo: String, files: List<Source>) = run({ gh ->
+    private fun push(repo: String, files: List<Source>, kind: Int) = run({ gh ->
         val owner = gh.json("GET", "/user").getString("login")
         val base = "/repos/$owner/$repo"
         val info = try {
@@ -161,12 +142,14 @@ class GitHubActivity : Activity() {
             entries.put(JSONObject().put("path", path).put("type", "blob").put("sha", blob.getString("sha"))
                 .put("mode", if (path == "gradlew") "100755" else "100644"))
         }
-        files.forEachIndexed { i, file ->
+        // A project's own workflow is kept for debug builds only.
+        val keep = kind == 0 && files.any { it.path == WORKFLOW_PATH }
+        files.filter { keep || it.path != WORKFLOW_PATH }.forEachIndexed { i, file ->
             runOnUiThread { output.text = "Mengunggah ${i + 1}/${files.size}. Tetap di layar ini." }
             val uri = Docs.buildDocumentUriUsingTree(tree, file.id)
             add(file.path, contentResolver.openInputStream(uri)!!.use { it.readBytes() })
         }
-        if (files.none { it.path == WORKFLOW_PATH }) add(WORKFLOW_PATH, WORKFLOW.encodeToByteArray())
+        if (!keep) add(WORKFLOW_PATH, listOf(WORKFLOW_DEBUG, WORKFLOW_RELEASE, WORKFLOW_BUNDLE)[kind].encodeToByteArray())
         val newTree = gh.json("POST", "$base/git/trees", JSONObject().put("tree", entries)).getString("sha")
         val commit = gh.json("POST", "$base/git/commits", JSONObject().put("message", "Build dari FatiCode")
             .put("tree", newTree).put("parents", JSONArray().put(parent))).getString("sha")
@@ -216,18 +199,94 @@ class GitHubActivity : Activity() {
         val zip = gh.bytes("GET", "$base/actions/artifacts/${list.getJSONObject(0).getLong("id")}/zip")
         ZipInputStream(zip.inputStream()).use { input ->
             var entry = input.nextEntry
-            while (entry != null && !entry.name.endsWith(".apk")) entry = input.nextEntry
-            checkNotNull(entry) { "APK tidak ditemukan" }
+            while (entry != null && !entry.name.endsWith(".apk") && !entry.name.endsWith(".aab")) entry = input.nextEntry
+            val found = checkNotNull(entry) { "APK/AAB tidak ditemukan" }
+            extension = found.name.substringAfterLast('.')
             // Fixed destination name: the zip entry path is never used on disk.
             apk().outputStream().use { input.copyTo(it) }
         }
         good.getInt("run_number")
     }) { number ->
-        output.text = "APK build #$number siap. Pilih lokasi simpan."
+        output.text = "Hasil build #$number siap. Pilih lokasi simpan."
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/vnd.android.package-archive")
-            .putExtra(Intent.EXTRA_TITLE, "faticode-build-$number.apk"), 1)
+            .setType(if (extension == "apk") "application/vnd.android.package-archive" else "application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, "faticode-build-$number.$extension"), 1)
+    }
+
+    private var extension = "apk"
+    private var keystore = ByteArray(0)
+    private var secrets = mapOf<String, String>()
+
+    private fun signingSetup() {
+        if (prefs.getString(dir, null) == null) return toast("Lakukan Push & Build dulu, agar repository ada")
+        AlertDialog.Builder(this).setItems(arrayOf("Buat keystore baru", "Pakai keystore yang ada")) { _, which ->
+            if (which == 1) {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 3)
+            } else form(listOf("Alias" to false, "Password (min. 6)" to true, "Ulangi password" to true)) { v ->
+                if (v[0].isBlank() || v[1].length < 6 || v[1] != v[2]) return@form toast("Alias kosong atau password tidak cocok")
+                background({ Signing.newKeystore(v[0], v[1].toCharArray(), "FatiCode") }) {
+                    keystore = it
+                    secrets = mapOf("KEY_ALIAS" to v[0], "KEYSTORE_PASSWORD" to v[1], "KEY_PASSWORD" to v[1])
+                    toast("Simpan keystore ini baik-baik. Tanpanya aplikasi tidak bisa diperbarui.")
+                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+                        .putExtra(Intent.EXTRA_TITLE, "release-keystore.p12"), 2)
+                }
+            }
+        }.show()
+    }
+
+    private fun form(fields: List<Pair<String, Boolean>>, done: (List<String>) -> Unit) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 0, 48, 0) }
+        val inputs = fields.map { (label, secret) ->
+            EditText(this).apply {
+                hint = label
+                inputType = InputType.TYPE_CLASS_TEXT or
+                    if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                box.addView(this)
+            }
+        }
+        AlertDialog.Builder(this).setTitle("Keystore").setView(box)
+            .setPositiveButton("OK") { _, _ -> done(inputs.map { it.text.toString() }) }
+            .setNegativeButton("Batal", null).show()
+    }
+
+    private fun askExisting() = form(listOf("Alias" to false, "Password keystore" to true,
+        "Password key (kosong = sama)" to true)) { v ->
+        val keyPassword = v[2].ifEmpty { v[1] }
+        background({
+            // Android cannot open JKS (magic FEEDFEED), so only other keystores are checked here.
+            if (keystore[0] != 0xFE.toByte()) {
+                val store = java.security.KeyStore.getInstance("PKCS12",
+                    org.bouncycastle.jce.provider.BouncyCastleProvider())
+                store.load(keystore.inputStream(), v[1].toCharArray())
+                checkNotNull(store.getKey(v[0], keyPassword.toCharArray())) { "Alias tidak ditemukan" }
+            }
+        }) {
+            secrets = mapOf("KEY_ALIAS" to v[0], "KEYSTORE_PASSWORD" to v[1], "KEY_PASSWORD" to keyPassword)
+            uploadSecrets()
+        }
+    }
+
+    private fun uploadSecrets() {
+        val all = secrets + ("KEYSTORE_BASE64" to Base64.encodeToString(keystore, Base64.NO_WRAP))
+        run({ gh ->
+            val base = repoPath(gh)
+            val key = gh.json("GET", "$base/actions/secrets/public-key")
+            val recipient = Base64.decode(key.getString("key"), Base64.DEFAULT)
+            for ((name, value) in all) {
+                val sealed = Signing.seal(value.encodeToByteArray(), recipient)
+                gh.bytes("PUT", "$base/actions/secrets/$name", JSONObject()
+                    .put("encrypted_value", Base64.encodeToString(sealed, Base64.NO_WRAP))
+                    .put("key_id", key.getString("key_id")))
+            }
+        }) {
+            secrets = emptyMap()
+            keystore = ByteArray(0)
+            output.text = "Signing tersimpan di GitHub Secrets. Sekarang Push & Build lalu pilih Release."
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -235,10 +294,14 @@ class GitHubActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val target = data?.data ?: return
         if (resultCode != RESULT_OK) return
-        background({
-            contentResolver.openOutputStream(target)!!.use { out -> apk().inputStream().use { it.copyTo(out) } }
-        }) {
-            output.text = "APK tersimpan (${apk().length() / 1024} KB). Buka lewat file manager untuk memasang."
+        when (requestCode) {
+            1 -> background({
+                contentResolver.openOutputStream(target)!!.use { out -> apk().inputStream().use { it.copyTo(out) } }
+            }) { output.text = "Tersimpan (${apk().length() / 1024} KB)." }
+            2 -> background({ contentResolver.openOutputStream(target)!!.use { it.write(keystore) } }) { uploadSecrets() }
+            3 -> background({ contentResolver.openInputStream(target)!!.use { it.readBytesLimited(35_000) } }) {
+                if (it.isEmpty()) toast("File keystore kosong") else { keystore = it; askExisting() }
+            }
         }
     }
 }

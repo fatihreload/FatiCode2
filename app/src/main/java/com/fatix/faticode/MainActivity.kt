@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.File
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("projects", MODE_PRIVATE) }
@@ -48,7 +49,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val local = java.io.File(applicationInfo.nativeLibraryDir, "libaapt2.so").exists()
+        val local = File(applicationInfo.nativeLibraryDir, "libaapt2.so").exists()
         val builds = History.list(this).take(5)
         findViewById<TextView>(R.id.env).text = listOf(
             "Local Build: " + if (local) "siap (Java + XML, alat bawaan)" else "tidak didukung di HP ini",

@@ -200,9 +200,11 @@ class GitHubActivity : Activity() {
         val job = jobs.getJSONObject(0)
         check(job.getString("status") == "completed") { "Log tersedia setelah build selesai" }
         val lines = gh.bytes("GET", "$base/actions/jobs/${job.getLong("id")}/logs").decodeToString().lines()
-        val errors = lines.filter { "e: " in it || "error:" in it || "FAILURE" in it || "What went wrong" in it }
-        "ERROR:\n" + errors.take(40).joinToString("\n") + "\n\nAKHIR LOG:\n" + lines.takeLast(80).joinToString("\n")
-    }) { output.text = it }
+        lines.joinToString("\n") { it.replaceFirst(Regex("^\\S+Z "), "") }
+    }) {
+        output.text = "Log dibuka."
+        LogActivity.show(this, tree, dir, it)
+    }
 
     private fun apk() = File(cacheDir, "build.apk")
 

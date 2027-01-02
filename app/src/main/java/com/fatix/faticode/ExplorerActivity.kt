@@ -40,7 +40,7 @@ class ExplorerActivity : Activity() {
         val local = Button(this).apply {
             text = "Local Build (Java)"
             setOnClickListener {
-                startActivity(Intent(context, BuildActivity::class.java).putExtra("dir", path.first()))
+                startActivity(Intent(context, BuildActivity::class.java).setData(tree).putExtra("dir", path.first()))
             }
         }
         val export = Button(this).apply {

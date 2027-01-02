@@ -5,5 +5,12 @@
         <item name="android:navigationBarColor">@color/bottom</item>
         <item name="android:windowBackground">@drawable/page</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:buttonStyle">@style/Glass.Button</item>
+    </style>
+    <style name="Glass.Button" parent="android:Widget.Material.Button">
+        <item name="android:background">@drawable/glass_button</item>
+        <item name="android:textColor">@color/button_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>

@@ -18,6 +18,7 @@ class BuildActivity : Activity() {
     private lateinit var install: Button
     private lateinit var export: Button
     private var apk: File? = null
+    private lateinit var logButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,12 +37,21 @@ class BuildActivity : Activity() {
                     .putExtra(Intent.EXTRA_TITLE, apk!!.name), 1)
             }
         }
+        logButton = Button(this).apply {
+            text = "Lihat log"
+            isEnabled = false
+            setOnClickListener {
+                LogActivity.show(context, this@BuildActivity.intent.data!!, this@BuildActivity.intent.getStringExtra("dir")!!,
+                    output.text.toString())
+            }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             addView(build)
             addView(install)
             addView(export)
+            addView(logButton)
             addView(ScrollView(context).apply { addView(output) })
         })
         if (!hasStorage()) askStorage()
@@ -54,6 +64,7 @@ class BuildActivity : Activity() {
         build.isEnabled = false
         install.isEnabled = false
         export.isEnabled = false
+        logButton.isEnabled = false
         output.text = ""
         val app = applicationContext
         Thread {
@@ -63,6 +74,7 @@ class BuildActivity : Activity() {
             }
             runOnUiThread {
                 build.isEnabled = true
+                logButton.isEnabled = true
                 result.fold({
                     apk = it
                     install.isEnabled = true

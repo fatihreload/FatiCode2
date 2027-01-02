@@ -26,9 +26,11 @@ fun Activity.ask(title: String, initial: String = "", done: (String) -> Unit) {
 }
 
 fun <T> Activity.background(work: () -> T, done: (T) -> Unit) {
+    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     Thread {
         val result = runCatching(work)
         runOnUiThread {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (!isDestroyed) result.fold(done) { toast("Gagal: ${it.message}") }
         }
     }.start()

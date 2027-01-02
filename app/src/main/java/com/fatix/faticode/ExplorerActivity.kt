@@ -24,7 +24,7 @@ class ExplorerActivity : Activity() {
         path += savedInstanceState?.getStringArrayList("path")
             ?: arrayListOf(intent.getStringExtra("dir")!!)
         list = ListView(this)
-        val add = Button(this).apply { text = "+ File / Folder baru"; setOnClickListener { create() } }
+        val add = Button(this).apply { text = "+ Baru"; setOnClickListener { create() } }
         val cloud = Button(this).apply {
             text = "GitHub Build"
             setOnClickListener {
@@ -43,13 +43,21 @@ class ExplorerActivity : Activity() {
                 startActivity(Intent(context, BuildActivity::class.java).putExtra("dir", path.first()))
             }
         }
+        val export = Button(this).apply {
+            text = "Export ZIP"
+            setOnClickListener {
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                    .putExtra(Intent.EXTRA_TITLE, path.first().substringAfterLast('/').substringAfterLast(':') + ".zip"), 1)
+            }
+        }
+        val paste = Button(this).apply { text = "Tempel"; setOnClickListener { paste() } }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            addView(local)
-            addView(cloud)
-            addView(terminal)
-            addView(add)
+            val bar = LinearLayout(context)
+            for (button in listOf(local, cloud, terminal, add, export, paste)) bar.addView(button)
+            addView(android.widget.HorizontalScrollView(context).apply { addView(bar) })
             addView(list)
         })
         list.setOnItemClickListener { _, _, i, _ ->
@@ -109,13 +117,50 @@ class ExplorerActivity : Activity() {
 
     private fun actions(e: Entry) {
         val uri = Docs.buildDocumentUriUsingTree(tree, e.id)
-        AlertDialog.Builder(this).setTitle(e.name).setItems(arrayOf("Ganti nama", "Hapus")) { _, which ->
-            if (which == 0) ask("Nama baru", e.name) { name ->
-                background({ Docs.renameDocument(contentResolver, uri, name) }) { load() }
-            } else AlertDialog.Builder(this).setMessage("Hapus ${e.name}? Tidak bisa dibatalkan.")
-                .setPositiveButton("Hapus") { _, _ ->
-                    background({ check(Docs.deleteDocument(contentResolver, uri)) }) { load() }
-                }.setNegativeButton("Batal", null).show()
-        }.show()
+        AlertDialog.Builder(this).setTitle(e.name)
+            .setItems(arrayOf("Salin", "Pindahkan", "Ganti nama", "Hapus")) { _, which ->
+                when (which) {
+                    0, 1 -> {
+                        clip = Clip(tree, Files.Item(e.id, e.name, e.dir), which == 1)
+                        toast("Buka folder tujuan, lalu ketuk Tempel")
+                    }
+                    2 -> ask("Nama baru", e.name) { name ->
+                        background({ Docs.renameDocument(contentResolver, uri, name) }) { load() }
+                    }
+                    else -> AlertDialog.Builder(this).setMessage("Hapus ${e.name}? Tidak bisa dibatalkan.")
+                        .setPositiveButton("Hapus") { _, _ ->
+                            background({ check(Docs.deleteDocument(contentResolver, uri)) }) { load() }
+                        }.setNegativeButton("Batal", null).show()
+                }
+            }.show()
     }
+
+    private fun paste() {
+        val c = clip ?: return toast("Belum ada yang disalin")
+        val target = path.last()
+        if (c.item.dir && c.tree == tree && (target == c.item.id || target.startsWith("${c.item.id}/")))
+            return toast("Folder tidak bisa ditempel ke dalam dirinya sendiri")
+        clip = null
+        background({
+            val files = Files(contentResolver, tree)
+            files.copy(Files(contentResolver, c.tree), c.item, Docs.buildDocumentUriUsingTree(tree, target))
+            // The original is removed only after the whole copy has succeeded.
+            if (c.move) check(Docs.deleteDocument(contentResolver,
+                Docs.buildDocumentUriUsingTree(c.tree, c.item.id))) { "Tersalin, tetapi asli gagal dihapus" }
+        }) { load(); toast("Selesai") }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val target = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        val root = path.first()
+        toast("Mengekspor...")
+        background({ Files(contentResolver, tree).export(root, target) }) { toast("ZIP tersimpan") }
+    }
+
+    private class Clip(val tree: android.net.Uri, val item: Files.Item, val move: Boolean)
+
+    private companion object { var clip: Clip? = null }
 }

@@ -30,6 +30,11 @@ class MainActivity : Activity() {
                     }.show()
             }
         }
+        findViewById<TextView>(R.id.importZip).setOnClickListener {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), ZIP)
+        }
+        zip = savedInstanceState?.getString("zip")
         newName = savedInstanceState?.getString("name").orEmpty()
         java = savedInstanceState?.getBoolean("java") ?: false
         val stat = StatFs(Environment.getDataDirectory().path)
@@ -51,11 +56,13 @@ class MainActivity : Activity() {
 
     private var newName = ""
     private var java = false
+    private var zip: String? = null
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("name", newName)
         outState.putBoolean("java", java)
+        outState.putString("zip", zip)
     }
 
     @Deprecated("Deprecated in Java")
@@ -63,9 +70,23 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
+        if (requestCode == ZIP) {
+            zip = uri.toString()
+            ask("Nama folder proyek") { name ->
+                newName = name
+                toast("Pilih folder tujuan")
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), EXTRACT)
+            }
+            return
+        }
         contentResolver.takePersistableUriPermission(
             uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        if (requestCode == CREATE) {
+        if (requestCode == EXTRACT) {
+            val source = Uri.parse(zip ?: return)
+            val name = newName
+            toast("Mengimpor...")
+            background({ Files(contentResolver, uri).import(source, name) }) { open(uri, it) }
+        } else if (requestCode == CREATE) {
             val name = newName
             background({ Template.create(contentResolver, uri, name, java) }) { open(uri, it) }
         } else {
@@ -111,5 +132,5 @@ class MainActivity : Activity() {
         setPadding(0, 20, 0, 20)
     }
 
-    private companion object { const val PICK = 1; const val CREATE = 2 }
+    private companion object { const val PICK = 1; const val CREATE = 2; const val ZIP = 3; const val EXTRACT = 4 }
 }

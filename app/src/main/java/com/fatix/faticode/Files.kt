@@ -65,6 +65,22 @@ class Files(private val resolver: ContentResolver, private val tree: Uri) {
         return hits
     }
 
+    /** XML files in every res/layout* folder, named "folder/file". */
+    fun layouts(root: String): List<Item> {
+        val out = ArrayList<Item>()
+        fun walk(id: String, folder: String) {
+            for (item in children(id)) {
+                if (item.dir) {
+                    if (item.name !in setOf(".git", ".gradle", "build")) walk(item.id, item.name)
+                } else if (folder.startsWith("layout") && item.name.endsWith(".xml")) {
+                    out += Item(item.id, "$folder/${item.name}", false)
+                }
+            }
+        }
+        walk(root, "")
+        return out.sortedBy { it.name }
+    }
+
     fun export(root: String, target: Uri) {
         val skip = Docs.getDocumentId(target)
         ZipOutputStream(resolver.openOutputStream(target, "wt")!!).use { zip ->

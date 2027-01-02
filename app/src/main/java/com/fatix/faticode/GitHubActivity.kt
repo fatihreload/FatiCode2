@@ -40,6 +40,7 @@ class GitHubActivity : Activity() {
             root.addView(b)
         }
         button("Token GitHub") { editToken() }
+        button("Pratinjau tampilan") { preview() }
         button("Push & Build") { choose() }
         button("Setup signing release") { signingSetup() }
         button("Status / Riwayat") { history() }
@@ -76,6 +77,24 @@ class GitHubActivity : Activity() {
             }
             .setNeutralButton("Hapus token") { _, _ -> Secret.clear(this) }
             .setNegativeButton("Batal", null).show()
+    }
+
+    private fun preview() {
+        output.text = "Mencari layout..."
+        background({ Files(contentResolver, tree).layouts(dir) }) { layouts ->
+            if (layouts.isEmpty()) {
+                output.text = "Tidak ada layout XML. Tampilan yang dibuat lewat kode atau Compose " +
+                    "baru terlihat setelah dibuild."
+            } else {
+                output.text = "${layouts.size} layout ditemukan."
+                AlertDialog.Builder(this).setTitle("Pilih layout")
+                    .setItems(layouts.map { it.name }.toTypedArray()) { _, i ->
+                        startActivity(Intent(this, DesignerActivity::class.java)
+                            .setData(Docs.buildDocumentUriUsingTree(tree, layouts[i].id))
+                            .putExtra("name", layouts[i].name.substringAfterLast('/')))
+                    }.show()
+            }
+        }
     }
 
     private fun choose() = ask("Nama repository", prefs.getString(dir, "").orEmpty()) { repo ->

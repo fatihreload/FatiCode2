@@ -133,7 +133,8 @@ class DesignerActivity : Activity() {
             "FrameLayout" -> FrameLayout(this)
             "ScrollView" -> ScrollView(this)
             // Library views need their own renderer; show a labelled box.
-            else -> TextView(this).apply { text = "[${tag.substringAfterLast('.')}: tanpa pratinjau]" }
+            else -> if (element.children.isNotEmpty()) LinearLayout(this).apply { orientation = 1 }
+            else TextView(this).apply { text = "[${tag.substringAfterLast('.')}: tanpa pratinjau]" }
         }
         if (view is TextView && tag in PALETTE) {
             view.text = text("text")

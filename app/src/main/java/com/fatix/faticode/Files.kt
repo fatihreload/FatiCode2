@@ -41,6 +41,30 @@ class Files(private val resolver: ContentResolver, private val tree: Uri) {
         }
     }
 
+    class Hit(val id: String, val name: String, val line: Int, val text: String)
+
+    fun search(root: String, query: String): List<Hit> {
+        val types = setOf("kt", "kts", "java", "xml", "gradle", "json", "md", "txt", "properties", "sh", "js", "html", "css")
+        val hits = ArrayList<Hit>()
+        fun walk(id: String) {
+            for (item in children(id)) {
+                if (hits.size >= 200) return
+                if (item.dir) {
+                    if (item.name !in setOf(".git", ".gradle", "build")) walk(item.id)
+                } else if (item.name.substringAfterLast('.') in types) {
+                    runCatching {
+                        resolver.openInputStream(uri(item.id))!!.use { it.readBytesLimited(1_000_000) }
+                    }.getOrNull()?.decodeToString()?.lineSequence()?.forEachIndexed { i, line ->
+                        if (hits.size < 200 && line.contains(query, ignoreCase = true))
+                            hits += Hit(item.id, item.name, i + 1, line.trim().take(80))
+                    }
+                }
+            }
+        }
+        walk(root)
+        return hits
+    }
+
     fun export(root: String, target: Uri) {
         val skip = Docs.getDocumentId(target)
         ZipOutputStream(resolver.openOutputStream(target, "wt")!!).use { zip ->

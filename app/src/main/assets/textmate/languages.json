@@ -1,0 +1,1 @@
+{"languages": [{"grammar": "textmate/java.json", "name": "java", "scopeName": "source.java"}, {"grammar": "textmate/xml.json", "name": "xml", "scopeName": "text.xml"}, {"grammar": "textmate/kotlin.json", "name": "kotlin", "scopeName": "source.kotlin"}]}

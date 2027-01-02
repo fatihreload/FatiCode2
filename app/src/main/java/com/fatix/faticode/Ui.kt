@@ -57,3 +57,14 @@ fun Activity.askStorage() {
         }
         .setNegativeButton("Nanti", null).show()
 }
+
+fun java.io.InputStream.readBytesLimited(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = read(buffer)
+        if (n < 0) return out.toByteArray()
+        out.write(buffer, 0, n)
+        require(out.size() <= limit) { "File lebih dari 1 MB" }
+    }
+}

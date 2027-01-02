@@ -10,12 +10,13 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.8.0"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("sdkAssets"))
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libaapt2.so" }; resources { excludes += setOf("META-INF/*", "plugin.properties", "about.html", "OSGI-INF/**") } }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -23,13 +24,14 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("org.eclipse.jdt:ecj:3.26.0")
     implementation("com.android.tools:r8:8.7.18")
     implementation("com.android.tools.build:apksig:8.7.3")
     implementation("org.eclipse.jgit:org.eclipse.jgit:5.13.3.202401111512-r")
     implementation(platform("io.github.Rosemoe.sora-editor:bom:0.23.4"))
     implementation("io.github.Rosemoe.sora-editor:editor")
-    implementation("io.github.Rosemoe.sora-editor:language-java")
+    implementation("io.github.Rosemoe.sora-editor:language-textmate")
 }
 
 // android.jar is taken from the builder's SDK. API 34 matches the bundled aapt2 34.0.4.

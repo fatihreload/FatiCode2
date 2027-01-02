@@ -52,11 +52,12 @@ class ExplorerActivity : Activity() {
             }
         }
         val paste = Button(this).apply { text = "Tempel"; setOnClickListener { paste() } }
+        val search = Button(this).apply { text = "Cari di file"; setOnClickListener { search() } }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             val bar = LinearLayout(context)
-            for (button in listOf(local, cloud, terminal, add, export, paste)) bar.addView(button)
+            for (button in listOf(search, local, cloud, terminal, add, export, paste)) bar.addView(button)
             addView(android.widget.HorizontalScrollView(context).apply { addView(bar) })
             addView(list)
         })
@@ -133,6 +134,19 @@ class ExplorerActivity : Activity() {
                         }.setNegativeButton("Batal", null).show()
                 }
             }.show()
+    }
+
+    private fun search() = ask("Cari di semua file") { query ->
+        toast("Mencari...")
+        background({ Files(contentResolver, tree).search(path.first(), query) }) { hits ->
+            val labels = hits.map { "${it.name}:${it.line}  ${it.text}" }.toTypedArray()
+            if (hits.isEmpty()) toast("Tidak ditemukan")
+            else AlertDialog.Builder(this).setTitle("${hits.size} hasil").setItems(labels) { _, i ->
+                startActivity(Intent(this, EditorActivity::class.java)
+                    .setData(Docs.buildDocumentUriUsingTree(tree, hits[i].id))
+                    .putExtra("name", hits[i].name).putExtra("line", hits[i].line))
+            }.show()
+        }
     }
 
     private fun paste() {

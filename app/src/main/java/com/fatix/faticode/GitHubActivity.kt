@@ -156,7 +156,10 @@ class GitHubActivity : Activity() {
         if (old == null) gh.json("POST", "$base/git/refs", JSONObject().put("ref", "refs/heads/$BRANCH").put("sha", commit))
         else gh.json("PATCH", "$base/git/refs/heads/$BRANCH", JSONObject().put("sha", commit))
         "Terkirim. Build dimulai. Ketuk Status / Riwayat beberapa saat lagi."
-    }) { output.text = it }
+    }) {
+        History.add(this, "GitHub ${listOf("Debug", "Release", "AAB")[kind]}: terkirim ke $repo")
+        output.text = it
+    }
 
     private fun repoPath(gh: GitHub): String {
         val repo = checkNotNull(prefs.getString(dir, null)) { "Lakukan Push & Build dulu" }

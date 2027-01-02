@@ -77,10 +77,11 @@ class BuildActivity : Activity() {
                 logButton.isEnabled = true
                 result.fold({
                     apk = it
+                    History.add(app, "Local: berhasil, ${it.name}")
                     install.isEnabled = true
                     export.isEnabled = true
                     output.append("\nBuild Successful\n${it.name}\n${it.length() / 1024} KB\n${it.path}")
-                }) { output.append("\nBuild gagal\n${it.message ?: it.toString()}") }
+                }) { History.add(app, "Local: gagal, ${project.name}"); output.append("\nBuild gagal\n${it.message ?: it.toString()}") }
             }
         }.start()
     }

@@ -48,10 +48,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val env = getString(R.string.env)
-        findViewById<TextView>(R.id.env).text =
-            if (Secret.load(this) == null) env
-            else env.replace("GitHub: belum terhubung", "GitHub: token tersimpan")
+        val local = java.io.File(applicationInfo.nativeLibraryDir, "libaapt2.so").exists()
+        val builds = History.list(this).take(5)
+        findViewById<TextView>(R.id.env).text = listOf(
+            "Local Build: " + if (local) "siap (Java + XML, alat bawaan)" else "tidak didukung di HP ini",
+            "SDK / JDK / Gradle: tidak dipasang di HP, GitHub Build memakai milik server",
+            "GitHub: " + if (Secret.load(this) == null) "belum terhubung" else "token tersimpan",
+            "Build History:" + if (builds.isEmpty()) " belum ada build" else builds.joinToString("") { "\n$it" },
+        ).joinToString("\n")
     }
 
     private var newName = ""

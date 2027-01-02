@@ -2,5 +2,4 @@
     <string name="storage">Penyimpanan: %1$s kosong dari %2$s</string>
     <string name="no_recent">Belum ada proyek. Ketuk Open Project.</string>
     <string name="explorer_later">File explorer dibuat di tahap 2</string>
-    <string name="env">SDK: belum dipasang\nJDK: belum dipasang\nGradle: belum dipasang\nGitHub: belum terhubung\nBuild History: belum ada build</string>
 </resources>
